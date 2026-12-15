@@ -61,7 +61,7 @@ def extract_viral_hooks(transcript, clips_count=2):
     {transcript[:35000]}
     """
     response = client.models.generate_content(
-        model='gemini-2.5-flash',
+        model='gemini-3.5-flash-lite',
         contents=prompt,
     )
     raw_json = response.text.strip()
