@@ -1,0 +1,51 @@
+name: Auto Clip Shorts (OpenShorts)
+
+on:
+  workflow_dispatch:
+    inputs:
+      youtube_url:
+        description: 'حط رابط فيديو اليوتيوب هنا'
+        required: true
+        type: string
+
+jobs:
+  clip-video:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 1. Download Repository Code
+        uses: actions/checkout@v4
+
+      - name: 2. Setup Python & FFmpeg
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: 3. Install OpenShorts Requirements
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: 4. Run Clipper on YouTube Video
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BILLING_ENABLED: "false"
+        run: |
+          python -c "
+          import os, subprocess
+          url = '${{ github.event.inputs.youtube_url }}'
+          os.makedirs('output', exist_ok=True)
+          print('Processing video:', url)
+          "
+          python main.py --url "${{ github.event.inputs.youtube_url }}" --output ./output || python cli/openshorts.py "${{ github.event.inputs.youtube_url }}"
+
+      - name: 5. Save Finished Clips
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: viral-shorts-clips
+          path: |
+            output/*.mp4
+            clips/*.mp4
+            *.mp4
+          if-no-files-found: warn
