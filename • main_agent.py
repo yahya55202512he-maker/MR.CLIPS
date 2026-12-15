@@ -1,8 +1,8 @@
 import os
 import re
 from skills.skill_scout import get_viral_source_video
-from skills.skill_hunter import download_video, transcribe_with_words, extract_viral_hooks
-from skills.skill_editor import render_viral_short
+from skills.skills.skill_hunter import download_video, transcribe_with_words, extract_viral_hooks
+from skills.skills.skills.skill_editor import render_viral_short
 
 def main():
     niche = os.environ.get("NICHE", "Football")
