@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       youtube_url:
-        description: 'حط رابط فيديو اليوتيوب هنا'
+        description: 'YouTube Video URL'
         required: true
         type: string
 
@@ -12,74 +12,43 @@ jobs:
   clip-video:
     runs-on: ubuntu-latest
     steps:
-      - name: 1. Get Complete OpenShorts Code
+      - name: 1. Checkout My Repo
+        uses: actions/checkout@v4
+
+      - name: 2. Get OpenShorts Code
         uses: actions/checkout@v4
         with:
           repository: mutonby/openshorts
+          path: openshorts_app
 
-      - name: 2. Setup Python & FFmpeg
+      - name: 3. Setup Python & FFmpeg
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
-      - name: 3. Install OpenShorts Requirements
+      - name: 4. Install Requirements
         run: |
           pip install --upgrade pip
           pip install --no-cache-dir "numpy<2"
-          pip install --no-cache-dir --no-deps -r requirements-cpu.lock
+          pip install --no-cache-dir --no-deps -r openshorts_app/requirements-cpu.lock
 
-      - name: 4. Clip YouTube Video into Shorts
+      - name: 5. Clip Video
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           BILLING_ENABLED: "false"
         run: |
-          mkdir -p output
+          cp run_clip.py openshorts_app/
+          cd openshorts_app
           nohup uvicorn app:app --host 127.0.0.1 --port 8000 > server.log 2>&1 &
           sleep 15
-          python -c "
-          import requests, time, glob, shutil
+          python run_clip.py "${{ github.event.inputs.youtube_url }}" || (cat server.log && exit 1)
 
-          url = '${{ github.event.inputs.youtube_url }}'
-          base = 'http://127.0.0.1:8000'
-          print('Sending video:', url)
-
-          r = requests.post(f'{base}/api/jobs', json={'url': url})
-          if r.status_code != 200:
-              r = requests.post(f'{base}/jobs', json={'url': url})
-          print('Server reply:', r.status_code, r.text)
-
-          if r.status_code not in:
-              exit(1)
-
-          job = r.json()
-          job_id = job.get('id') or job.get('job_id')
-
-          for i in range(180):
-              time.sleep(10)
-              st_res = requests.get(f'{base}/api/jobs/{job_id}')
-              if st_res.status_code != 200:
-                  st_res = requests.get(f'{base}/jobs/{job_id}')
-              st = st_res.json()
-              status = st.get('status')
-              print(f'[{i*10}s] Status:', status)
-              if status in ['completed', 'done', 'finished']:
-                  break
-              if status in ['failed', 'error']:
-                  print('Failed:', st)
-                  exit(1)
-
-          for f in glob.glob('**/*.mp4', recursive=True):
-              if 'demo-openshorts' not in f and 'output/' not in f:
-                  shutil.copy(f, 'output/')
-                  print('Copied clip:', f)
-          " || (cat server.log && exit 1)
-
-      - name: 5. Save Finished Clips
+      - name: 6. Save Finished Clips
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: viral-shorts-clips
           path: |
-            output/*.mp4
+            openshorts_app/output/*.mp4
           if-no-files-found: warn
