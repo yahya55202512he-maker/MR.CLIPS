@@ -27,14 +27,45 @@ jobs:
           pip install --no-cache-dir "numpy<2"
           pip install --no-cache-dir --no-deps -r requirements-cpu.lock || pip install --no-cache-dir google-genai faster-whisper scenedetect opencv-python-headless mediapipe==0.10.15 yt-dlp ffmpeg-python python-dotenv pydantic fastapi uvicorn
 
-      - name: 4. Check Clipper Commands
+      - name: 4. Clip YouTube Video into Shorts
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           BILLING_ENABLED: "false"
         run: |
           mkdir -p output
-          python main.py --help || true
-          python cli/openshorts.py --help || true
+          nohup uvicorn app:app --host 127.0.0.1 --port 8000 > server.log 2>&1 &
+          sleep 10
+          python -c "
+          import requests, time, os, glob, shutil
+
+          url = '${{ github.event.inputs.youtube_url }}'
+          print('Submitting URL:', url)
+          r = requests.post('http://127.0.0', json={'url': url})
+          print('Response:', r.status_code, r.text)
+          if r.status_code != 200:
+              r = requests.post('http://127.0.0', json={'url': url})
+              print('Fallback Response:', r.status_code, r.text)
+
+          job = r.json()
+          job_id = job.get('id') or job.get('job_id')
+          print('Job ID:', job_id)
+
+          for i in range(120):
+              time.sleep(10)
+              st = requests.get(f'http://127.0.0{job_id}').json()
+              status = st.get('status')
+              print(f'[{i*10}s] Status:', status)
+              if status in ['completed', 'done', 'finished']:
+                  break
+              if status in ['failed', 'error']:
+                  print('Error details:', st)
+                  exit(1)
+
+          for f in glob.glob('**/*.mp4', recursive=True):
+              if 'demo-openshorts' not in f:
+                  shutil.copy(f, 'output/')
+                  print('Saved clip:', f)
+          " || cat server.log
 
       - name: 5. Save Finished Clips
         if: always()
@@ -43,6 +74,4 @@ jobs:
           name: viral-shorts-clips
           path: |
             output/*.mp4
-            clips/*.mp4
-            *.mp4
           if-no-files-found: warn
