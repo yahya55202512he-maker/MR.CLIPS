@@ -37,7 +37,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           NICHE: ${{ github.event.inputs.niche }}
           CLIPS_COUNT: ${{ github.event.inputs.clips_count }}
-        run: python main_agent.py
+        run: python "$(find . -name '*main_agent*' | head -n 1)"
+
 
       - name: Upload Viral Clips ZIP
         uses: actions/upload-artifact@v4
