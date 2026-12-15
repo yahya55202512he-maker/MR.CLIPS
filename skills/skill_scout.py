@@ -5,14 +5,14 @@ from google import genai
 
 client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 
-def get_viral_source_video(niche="Football"):
+def get_viral_source_video(niche="YouTubers"):
     prompt = f"""
-    You are a viral content researcher. Give me ONE famous, high-energy, controversial, or inspiring celebrity/athlete/entrepreneur in the '{niche}' niche who has viral English podcast interviews or speeches on YouTube.
-    Return ONLY a YouTube search query (3 to 5 words max). Example: Cristiano Ronaldo full interview
-    Do not include quotes or extra text.
+    Give me ONE famous viral YouTuber or Streamer in '{niche}' (like IShowSpeed, Kai Cenat, MrBeast, Sidemen, Beta Squad, Logan Paul, Adin Ross).
+    Return ONLY a 3 to 4 words YouTube search query to find their funny or viral stream/podcast videos.
+    Example: Kai Cenat stream highlights
     """
     response = client.models.generate_content(
-        model='gemini-2.5-flash',
+        model='gemini-3.5-flash-lite',
         contents=prompt,
     )
     query = response.text.strip().replace('"', '')
@@ -27,7 +27,6 @@ def get_viral_source_video(niche="Football"):
         valid_videos = []
         for entry in info.get('entries', []):
             duration = entry.get('duration') or 0
-            # اختيار فيديوهات بين 5 دقائق و 60 دقيقة لضمان سرعة التحميل وجودة المحتوى
             if 300 <= duration <= 3600:
                 valid_videos.append(entry)
 
