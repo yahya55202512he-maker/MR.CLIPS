@@ -9,32 +9,25 @@ url = sys.argv[1]
 base = "http://127.0.0.1:8000"
 print("Sending video to /api/process:", url)
 
-# 1. نجيبو أسماء الحقول المطلوبة من /openapi.json أوتوماتيكياً
+# 1. نجيبو أسماء الحقول بالضبط من Schema متاع FastAPI
 spec = requests.get(f"{base}/openapi.json").json()
-post_spec = spec.get("paths", {}).get("/api/process", {}).get("post", {})
-print("Process spec:", str(post_spec)[:600])
+schema = spec.get("components", {}).get("schemas", {}).get("Body_process_endpoint_api_process_post", {})
+props = schema.get("properties", {})
+print("Exact fields required:", list(props.keys()))
 
-# نبعثو كل الاحتمالات الشائعة لتأكيد الملكية مع رابط الفيديو
-payload = {
-    "url": url,
-    "video_url": url,
-    "youtube_url": url,
-    "owned_confirmed": True,
-    "rights_confirmed": True,
-    "confirm_rights": True,
-    "owner_confirmed": True,
-    "has_rights": True,
-    "confirmed": True,
-    "agree": True,
-    "terms_accepted": True,
-}
+# نعبّيو كل الحقول المنطقية (boolean) بـ "true" وحقول الرابط بالـ URL
+multipart_data = {}
+for field_name, info in props.items():
+    ftype = info.get("type", "")
+    if "url" in field_name.lower() or "link" in field_name.lower():
+        multipart_data[field_name] = (None, url)
+    elif ftype == "boolean" or "confirm" in field_name.lower() or "right" in field_name.lower() or "own" in field_name.lower():
+        multipart_data[field_name] = (None, "true")
 
-r = requests.post(f"{base}/api/process", json=payload)
-if r.status_code not in (200, 201, 202):
-    form_payload = {k: ("true" if isinstance(v, bool) else v) for k, v in payload.items()}
-    r = requests.post(f"{base}/api/process", data=form_payload)
-
+# نبعثو الطلب بصيغة multipart/form-data
+r = requests.post(f"{base}/api/process", files=multipart_data)
 print("Server reply:", r.status_code, r.text)
+
 if r.status_code not in (200, 201, 202):
     sys.exit(1)
 
