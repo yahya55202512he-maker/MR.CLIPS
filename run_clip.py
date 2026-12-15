@@ -9,22 +9,14 @@ url = sys.argv[1]
 base = "http://127.0.0.1:8000"
 print("Sending video to /api/process:", url)
 
-# 1. نجيبو أسماء الحقول بالضبط من Schema متاع FastAPI
-spec = requests.get(f"{base}/openapi.json").json()
-schema = spec.get("components", {}).get("schemas", {}).get("Body_process_endpoint_api_process_post", {})
-props = schema.get("properties", {})
-print("Exact fields required:", list(props.keys()))
+# نبعثو الحقول الرسمية بالاسم المضبوط: url و acknowledged
+multipart_data = {
+    "url": (None, url),
+    "acknowledged": (None, "true"),
+    "captions": (None, "true"),
+    "auto_hook": (None, "true"),
+}
 
-# نعبّيو كل الحقول المنطقية (boolean) بـ "true" وحقول الرابط بالـ URL
-multipart_data = {}
-for field_name, info in props.items():
-    ftype = info.get("type", "")
-    if "url" in field_name.lower() or "link" in field_name.lower():
-        multipart_data[field_name] = (None, url)
-    elif ftype == "boolean" or "confirm" in field_name.lower() or "right" in field_name.lower() or "own" in field_name.lower():
-        multipart_data[field_name] = (None, "true")
-
-# نبعثو الطلب بصيغة multipart/form-data
 r = requests.post(f"{base}/api/process", files=multipart_data)
 print("Server reply:", r.status_code, r.text)
 
@@ -35,7 +27,7 @@ job = r.json()
 job_id = job.get("id") or job.get("job_id")
 print("Job ID:", job_id)
 
-# 2. نتابعو حالة القص من /api/status/{job_id}
+# نتابعو حالة القص من /api/status/{job_id}
 for i in range(180):
     time.sleep(10)
     st_res = requests.get(f"{base}/api/status/{job_id}")
@@ -51,7 +43,7 @@ for i in range(180):
         print("Failed:", st)
         sys.exit(1)
 
-# 3. نلمّو الفيديوهات المقصوصة الحقيقية
+# نلمّو الفيديوهات المقصوصة الحقيقية (ونستثنيو فيديوهات الديمو)
 os.makedirs("output", exist_ok=True)
 for f in glob.glob("**/*.mp4", recursive=True):
     if "demo" not in f and "output/" not in f:
