@@ -27,7 +27,13 @@ random.shuffle(STREAMERS)
 def get_latest_vod(handle, name):
     channel_url = "https://" + "www.twitch.tv/" + handle + "/videos?filter=archives"
     log(f"Searching: {channel_url}")
-    cmd = ["yt-dlp", "--flat-playlist", "--playlist-end", "3", "--print", "%(live_status)s|%(webpage_url)s|%(url)s", channel_url]
+    cmd = [
+        "yt-dlp",
+        "--flat-playlist",
+        "--playlist-end", "3",
+        "--print", "%(live_status)s|%(webpage_url)s|%(url)s",
+        channel_url,
+    ]
     res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
     if res.stderr:
         log("yt-dlp stderr: " + res.stderr.strip()[-300:])
@@ -50,6 +56,7 @@ def process_video(video_url):
             "acknowledged": (None, "true"),
             "captions": (None, "true"),
             "auto_hook": (None, "true"),
+            "force_low_quality": (None, "true"),
             "source_start": (None, "300"),
             "source_end": (None, "900"),
         },
