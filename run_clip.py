@@ -35,8 +35,6 @@ def get_latest_vod(handle, name):
         channel_url,
     ]
     res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-    if res.stderr:
-        log("yt-dlp stderr: " + res.stderr.strip()[-300:])
     for line in res.stdout.strip().splitlines():
         parts = line.split("|")
         if len(parts) >= 3 and parts[0] != "is_live":
@@ -57,8 +55,9 @@ def process_video(video_url):
             "captions": (None, "true"),
             "auto_hook": (None, "true"),
             "force_low_quality": (None, "true"),
-            "source_start": (None, "300"),
-            "source_end": (None, "900"),
+            "target_clips": (None, "2"),
+            "source_start": (None, "600"),
+            "source_end": (None, "840"),
         },
     )
     log(f"Reply {r.status_code}: {r.text}")
@@ -87,7 +86,8 @@ for name, handle in STREAMERS:
 for f in glob.glob("**/*.mp4", recursive=True):
     if "demo" not in f and "output/" not in f:
         shutil.copy(f, "output/")
-        log("Saved: " + f)
+        log("Saved clip: " + f)
 
 if not success:
     sys.exit(1)
+
