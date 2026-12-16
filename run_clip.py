@@ -3,16 +3,52 @@ import sys
 import time
 import glob
 import shutil
+import random
+import subprocess
 import requests
 
-yt_url = sys.argv[1].strip() if len(sys.argv) > 1 else ""
-stream_url = sys.argv[2].strip() if len(sys.argv) > 2 else ""
 base = "http://127.0.0.1:8000"
+
+# قائمة الستريمرز الكبار (YouTube Live + Twitch VODs)
+STREAMERS = [
+    ("IShowSpeed (YouTube)", "https://youtube.com"),
+    ("Kai Cenat (Twitch)", "https://twitch.tv"),
+    ("PlaqueBoyMax (Twitch)", "https://twitch.tv"),
+    ("CaseOh (Twitch)", "https://twitch.tv"),
+    ("Jynxzi (Twitch)", "https://twitch.tv"),
+    ("Adin Ross / Kick & Twitch", "https://twitch.tv"),
+]
+
+# يخلّط القائمة عشوائياً في كل تشغيل باش كل مرة يختار ستريمر مختلف
+random.shuffle(STREAMERS)
+
+def get_latest_vod(channel_url, name):
+    print(f"Searching latest stream for {name}...")
+    try:
+        cmd = [
+            "yt-dlp",
+            "--flat-playlist",
+            "--playlist-end", "5",
+            "--print", "%(live_status)s|%(url)s|%(title)s",
+            channel_url,
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        for line in res.stdout.strip().splitlines():
+            parts = line.split("|", 2)
+            if len(parts) >= 2:
+                status, vid_url = parts[0], parts[1]
+                title = parts[2] if len(parts) > 2 else ""
+                if status != "is_live" and vid_url.startswith("http"):
+                    print(f"Found {name} VOD: {title} -> {vid_url}")
+                    return vid_url
+    except Exception as e:
+        print(f"Search error for {name}: {e}")
+    return None
 
 def process_video(video_url):
     if not video_url:
         return False
-    print(f"Trying URL: {video_url}")
+    print(f"Sending to OpenShorts: {video_url}")
     r = requests.post(
         f"{base}/api/process",
         files={
@@ -20,7 +56,7 @@ def process_video(video_url):
             "acknowledged": (None, "true"),
             "captions": (None, "true"),
             "auto_hook": (None, "true"),
-            "max_minutes": (None, "20"),  # يقصّ أول 20 دقيقة من الستريم باش يكمّل فيسع
+            "max_minutes": (None, "20"),  # يقصّ أول 20 دقيقة باش يكمّل فيسع
         },
     )
     print("Server reply:", r.status_code, r.text)
@@ -42,21 +78,26 @@ def process_video(video_url):
         if status in ("completed", "done", "finished"):
             return True
         if status in ("failed", "error"):
-            print("Failed on this URL:", st.get("logs", [])[-2:])
+            print("Failed on this stream:", st.get("logs", [])[-2:])
             return False
     return False
 
-# يجرّب يوتيوب أولاً، وكان ما سلكتش يحوّل طول للستريم (Twitch / Kick)
-success = process_video(yt_url)
-if not success and stream_url:
-    print("YouTube failed/blocked -> Switching automatically to Stream URL...")
-    success = process_video(stream_url)
+# يمشي على الستريمرز بالترتيب العشوائي: أول واحد يلقاه ويقصّو بنجاح يقف ويعطيك كليباتو
+success = False
+for name, ch_url in STREAMERS:
+    print(f"--- Trying Streamer: {name} ---")
+    vod_url = get_latest_vod(ch_url, name)
+    if process_video(vod_url):
+        print(f"Success! Clipped from {name}")
+        success = True
+        break
 
 if not success:
+    print("Could not clip from any streamer in this run.")
     sys.exit(1)
 
 os.makedirs("output", exist_ok=True)
 for f in glob.glob("**/*.mp4", recursive=True):
     if "demo" not in f and "output/" not in f:
         shutil.copy(f, "output/")
-        print("Saved clip:", f)
+        print("Saved viral clip:", f)
