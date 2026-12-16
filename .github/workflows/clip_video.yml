@@ -49,11 +49,11 @@ jobs:
           sleep 15
           python run_clip.py "${{ github.event.inputs.youtube_url }}" "${{ github.event.inputs.stream_url }}"
 
-      - name: 6. Save Finished Clips
+           - name: 6. Save Finished Clips
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: viral-shorts-clips
           path: |
             openshorts_app/output/*.mp4
-          if-no-files-found: warn
+            openshorts_app/output/debug_log.txt
