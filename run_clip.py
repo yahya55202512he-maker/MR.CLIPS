@@ -4,6 +4,7 @@ import time
 import glob
 import shutil
 import random
+import zipfile
 import subprocess
 import requests
 
@@ -47,7 +48,7 @@ def get_latest_vod(handle, name):
 def download_small_chunk(video_url):
     if os.path.exists("chunk.mp4"):
         os.remove("chunk.mp4")
-    log("Downloading 4-minute chunk (low disk usage)...")
+    log("Downloading 4-minute chunk...")
     cmd = [
         "yt-dlp",
         "--download-sections", "*00:15:00-00:19:00",
@@ -56,12 +57,11 @@ def download_small_chunk(video_url):
         "-o", "chunk.mp4",
         video_url,
     ]
-    res = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+    subprocess.run(cmd, capture_output=True, text=True, timeout=180)
     if os.path.exists("chunk.mp4") and os.path.getsize("chunk.mp4") > 100000:
         size_mb = os.path.getsize("chunk.mp4") / (1024 * 1024)
-        log(f"Chunk downloaded successfully: {size_mb:.1f} MB")
+        log(f"Chunk downloaded: {size_mb:.1f} MB")
         return True
-    log("Chunk download failed: " + res.stderr.strip()[-300:])
     return False
 
 def process_chunk():
@@ -78,7 +78,7 @@ def process_chunk():
         )
     log(f"Reply {r.status_code}: {r.text}")
     if r.status_code not in (200, 201, 202):
-        return False
+        return None
     job_id = r.json().get("job_id")
     for i in range(180):
         time.sleep(10)
@@ -86,26 +86,38 @@ def process_chunk():
         status = st.get("status")
         log(f"[{i*10}s] {status}")
         if status in ("completed", "done", "finished"):
-            return True
+            return job_id
         if status in ("failed", "error"):
-            log("FAILED LOGS: " + "\n".join(st.get("logs", [])[-10:]))
-            return False
-    return False
+            log("FAILED LOGS: " + "\n".join(st.get("logs", [])[-8:]))
+            return None
+    return None
 
-success = False
+completed_job_id = None
 for name, handle in STREAMERS:
     vod = get_latest_vod(handle, name)
     if vod and download_small_chunk(vod):
-        if process_chunk():
-            success = True
+        completed_job_id = process_chunk()
+        if completed_job_id:
             break
     if os.path.exists("chunk.mp4"):
         os.remove("chunk.mp4")
 
-for f in glob.glob("**/*.mp4", recursive=True):
-    if "demo" not in f and "output/" not in f and "chunk.mp4" not in f:
-        shutil.copy(f, "output/")
-        log("Saved viral clip: " + f)
-
-if not success:
+if not completed_job_id:
     sys.exit(1)
+
+# 1. نهبطو كل الكليبات الجاهزة من السيرفر عبر الرابط الرسمي download-all
+dl = requests.get(f"{base}/api/jobs/{completed_job_id}/download-all")
+log(f"Download-all status: {dl.status_code}, bytes: {len(dl.content)}")
+if dl.status_code == 200 and len(dl.content) > 1000:
+    with open("clips_bundle.zip", "wb") as zf:
+        zf.write(dl.content)
+    with zipfile.ZipFile("clips_bundle.zip", "r") as z:
+        z.extractall("output")
+    log("Extracted clips into output/!")
+
+# 2. ونلوجو زادة في /tmp كان فما أي ملفات mp4 أخرى
+for root_dir in [".", "/tmp"]:
+    for f in glob.glob(f"{root_dir}/**/*.mp4", recursive=True):
+        if "demo" not in f and "output/" not in f and "chunk.mp4" not in f:
+            shutil.copy(f, "output/")
+            log("Copied extra clip: " + f)
