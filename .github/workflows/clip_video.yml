@@ -29,13 +29,14 @@ jobs:
           python-version: '3.11'
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
-      - name: 4. Install Lightweight CPU Requirements
+      - name: 4. Install Requirements & Pre-download Whisper Model
         run: |
           pip install --upgrade pip
           pip install --no-cache-dir "numpy<2"
           pip install --no-cache-dir torch torchvision
           pip install --no-cache-dir --no-deps -r openshorts_app/requirements-cpu.lock
           pip install --no-cache-dir -U yt-dlp
+          python -c "from faster_whisper import WhisperModel; WhisperModel('base', device='cpu', compute_type='int8'); WhisperModel('small', device='cpu', compute_type='int8')"
 
       - name: 5. Auto-Find & Clip Streams
         env:
