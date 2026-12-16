@@ -2,20 +2,18 @@ name: Auto Clip Shorts (OpenShorts)
 
 on:
   workflow_dispatch:
-    inputs:
-      youtube_url:
-        description: '1. YouTube URL (Optional)'
-        required: false
-        type: string
-      stream_url:
-        description: '2. Twitch or Kick Stream VOD URL (Backup)'
-        required: false
-        type: string
+  schedule:
+    - cron: '0 14 * * *'
 
 jobs:
   clip-video:
     runs-on: ubuntu-latest
     steps:
+      - name: 0. Free Disk Space (15GB+)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
       - name: 1. Checkout My Repo
         uses: actions/checkout@v4
 
@@ -31,14 +29,15 @@ jobs:
           python-version: '3.11'
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
-      - name: 4. Install Requirements
+      - name: 4. Install Lightweight CPU Requirements
         run: |
           pip install --upgrade pip
           pip install --no-cache-dir "numpy<2"
-          pip install --no-cache-dir torch torchvision
+          pip install --no-cache-dir torch torchvision --index-url https://pytorch.org
           pip install --no-cache-dir --no-deps -r openshorts_app/requirements-cpu.lock
+          pip install --no-cache-dir -U yt-dlp
 
-      - name: 5. Clip Video
+      - name: 5. Auto-Find & Clip Streams
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           BILLING_ENABLED: "false"
@@ -47,7 +46,7 @@ jobs:
           cd openshorts_app
           nohup uvicorn app:app --host 127.0.0.1 --port 8000 > server.log 2>&1 &
           sleep 15
-          python run_clip.py "${{ github.event.inputs.youtube_url }}" "${{ github.event.inputs.stream_url }}"
+          python run_clip.py
 
       - name: 6. Save Finished Clips
         if: always()
