@@ -4,8 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       youtube_url:
-        description: 'YouTube Video URL'
-        required: true
+        description: '1. YouTube URL (Optional)'
+        required: false
+        type: string
+      stream_url:
+        description: '2. Twitch or Kick Stream VOD URL (Backup)'
+        required: false
         type: string
 
 jobs:
@@ -43,7 +47,7 @@ jobs:
           cd openshorts_app
           nohup uvicorn app:app --host 127.0.0.1 --port 8000 > server.log 2>&1 &
           sleep 15
-          python run_clip.py "${{ github.event.inputs.youtube_url }}" || (cat server.log && exit 1)
+          python run_clip.py "${{ github.event.inputs.youtube_url }}" "${{ github.event.inputs.stream_url }}"
 
       - name: 6. Save Finished Clips
         if: always()
