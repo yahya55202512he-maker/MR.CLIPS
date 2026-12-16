@@ -33,7 +33,7 @@ jobs:
         run: |
           pip install --upgrade pip
           pip install --no-cache-dir "numpy<2"
-          pip install --no-cache-dir torch torchvision --index-url https://pytorch.org
+          pip install --no-cache-dir torch torchvision
           pip install --no-cache-dir --no-deps -r openshorts_app/requirements-cpu.lock
           pip install --no-cache-dir -U yt-dlp
 
