@@ -10,14 +10,13 @@ import requests
 base = "http://127.0.0.1:8000"
 
 STREAMERS = [
-    ("Kai Cenat", "https://twitch.tv" + "/kaicenat/videos?filter=archives"),
-    ("PlaqueBoyMax", "https://twitch.tv" + "/plaqueboymax/videos?filter=archives"),
-    ("CaseOh", "https://twitch.tv" + "/caseoh_/videos?filter=archives"),
-    ("Jynxzi", "https://twitch.tv" + "/jynxzi/videos?filter=archives"),
-    ("JasonTheWeen", "https://twitch.tv" + "/jasontheween/videos?filter=archives"),
-    ("IShowSpeed", "https://youtube.com" + "/@IShowSpeed/streams"),
+    ("Kai Cenat", "twitch", "kaicenat"),
+    ("PlaqueBoyMax", "twitch", "plaqueboymax"),
+    ("CaseOh", "twitch", "caseoh_"),
+    ("Jynxzi", "twitch", "jynxzi"),
+    ("JasonTheWeen", "twitch", "jasontheween"),
+    ("IShowSpeed", "youtube", "@IShowSpeed"),
 ]
-
 
 random.shuffle(STREAMERS)
 
@@ -84,8 +83,12 @@ def process_video(video_url):
     return False
 
 success = False
-for name, ch_url in STREAMERS:
-    print(f"--- Trying Streamer: {name} ---")
+for name, platform, handle in STREAMERS:
+    if platform == "twitch":
+        ch_url = "https://" + "www.twitch.tv/" + handle + "/videos?filter=archives"
+    else:
+        ch_url = "https://" + "https://youtube.com" + handle + "/streams"
+    print(f"--- Trying Streamer: {name} ({ch_url}) ---")
     vod_url = get_latest_vod(ch_url, name)
     if process_video(vod_url):
         print(f"Success! Clipped from {name}")
