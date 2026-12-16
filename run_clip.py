@@ -9,14 +9,13 @@ import requests
 
 base = "http://127.0.0.1:8000"
 
-# قائمة الستريمرز الكبار بالروابط الكاملة لقنواتهم
 STREAMERS = [
-    ("IShowSpeed", "https://youtube.com"),
-    ("Kai Cenat", "https://twitch.tv"),
-    ("PlaqueBoyMax", "https://twitch.tv"),
-    ("CaseOh", "https://twitch.tv"),
-    ("Jynxzi", "https://twitch.tv"),
-    ("JasonTheWeen", "https://twitch.tv"),
+    ("IShowSpeed", "https://youtube.com" + "@IShowSpeed/streams"),
+    ("Kai Cenat", "https://twitch.tv" + "kaicenat/videos?filter=archives"),
+    ("PlaqueBoyMax", "https://twitch.tv" + "plaqueboymax/videos?filter=archives"),
+    ("CaseOh", "https://twitch.tv" + "caseoh_/videos?filter=archives"),
+    ("Jynxzi", "https://twitch.tv" + "jynxzi/videos?filter=archives"),
+    ("JasonTheWeen", "https://twitch.tv" + "jasontheween/videos?filter=archives"),
 ]
 
 random.shuffle(STREAMERS)
