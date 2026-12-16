@@ -44,22 +44,38 @@ def get_latest_vod(handle, name):
                 return vid_url
     return None
 
-def process_video(video_url):
-    if not video_url:
-        return False
-    r = requests.post(
-        f"{base}/api/process",
-        files={
-            "url": (None, video_url),
-            "acknowledged": (None, "true"),
-            "captions": (None, "true"),
-            "auto_hook": (None, "true"),
-            "force_low_quality": (None, "true"),
-            "target_clips": (None, "2"),
-            "source_start": (None, "600"),
-            "source_end": (None, "840"),
-        },
-    )
+def download_small_chunk(video_url):
+    if os.path.exists("chunk.mp4"):
+        os.remove("chunk.mp4")
+    log("Downloading 4-minute chunk (low disk usage)...")
+    cmd = [
+        "yt-dlp",
+        "--download-sections", "*00:15:00-00:19:00",
+        "-f", "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
+        "--merge-output-format", "mp4",
+        "-o", "chunk.mp4",
+        video_url,
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+    if os.path.exists("chunk.mp4") and os.path.getsize("chunk.mp4") > 100000:
+        size_mb = os.path.getsize("chunk.mp4") / (1024 * 1024)
+        log(f"Chunk downloaded successfully: {size_mb:.1f} MB")
+        return True
+    log("Chunk download failed: " + res.stderr.strip()[-300:])
+    return False
+
+def process_chunk():
+    with open("chunk.mp4", "rb") as f:
+        r = requests.post(
+            f"{base}/api/process",
+            files={"file": ("chunk.mp4", f, "video/mp4")},
+            data={
+                "acknowledged": "true",
+                "captions": "true",
+                "auto_hook": "true",
+                "target_clips": "2",
+            },
+        )
     log(f"Reply {r.status_code}: {r.text}")
     if r.status_code not in (200, 201, 202):
         return False
@@ -79,15 +95,17 @@ def process_video(video_url):
 success = False
 for name, handle in STREAMERS:
     vod = get_latest_vod(handle, name)
-    if process_video(vod):
-        success = True
-        break
+    if vod and download_small_chunk(vod):
+        if process_chunk():
+            success = True
+            break
+    if os.path.exists("chunk.mp4"):
+        os.remove("chunk.mp4")
 
 for f in glob.glob("**/*.mp4", recursive=True):
-    if "demo" not in f and "output/" not in f:
+    if "demo" not in f and "output/" not in f and "chunk.mp4" not in f:
         shutil.copy(f, "output/")
-        log("Saved clip: " + f)
+        log("Saved viral clip: " + f)
 
 if not success:
     sys.exit(1)
-
