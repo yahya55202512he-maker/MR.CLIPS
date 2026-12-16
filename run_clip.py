@@ -9,17 +9,16 @@ import requests
 
 base = "http://127.0.0.1:8000"
 
-# قائمة الستريمرز الكبار (YouTube Live + Twitch VODs)
+# قائمة الستريمرز الكبار بالروابط الكاملة لقنواتهم
 STREAMERS = [
-    ("IShowSpeed (YouTube)", "https://youtube.com"),
-    ("Kai Cenat (Twitch)", "https://twitch.tv"),
-    ("PlaqueBoyMax (Twitch)", "https://twitch.tv"),
-    ("CaseOh (Twitch)", "https://twitch.tv"),
-    ("Jynxzi (Twitch)", "https://twitch.tv"),
-    ("Adin Ross / Kick & Twitch", "https://twitch.tv"),
+    ("IShowSpeed", "https://youtube.com"),
+    ("Kai Cenat", "https://twitch.tv"),
+    ("PlaqueBoyMax", "https://twitch.tv"),
+    ("CaseOh", "https://twitch.tv"),
+    ("Jynxzi", "https://twitch.tv"),
+    ("JasonTheWeen", "https://twitch.tv"),
 ]
 
-# يخلّط القائمة عشوائياً في كل تشغيل باش كل مرة يختار ستريمر مختلف
 random.shuffle(STREAMERS)
 
 def get_latest_vod(channel_url, name):
@@ -56,7 +55,7 @@ def process_video(video_url):
             "acknowledged": (None, "true"),
             "captions": (None, "true"),
             "auto_hook": (None, "true"),
-            "max_minutes": (None, "20"),  # يقصّ أول 20 دقيقة باش يكمّل فيسع
+            "max_minutes": (None, "20"),
         },
     )
     print("Server reply:", r.status_code, r.text)
@@ -82,7 +81,6 @@ def process_video(video_url):
             return False
     return False
 
-# يمشي على الستريمرز بالترتيب العشوائي: أول واحد يلقاه ويقصّو بنجاح يقف ويعطيك كليباتو
 success = False
 for name, ch_url in STREAMERS:
     print(f"--- Trying Streamer: {name} ---")
