@@ -10,35 +10,34 @@ import requests
 base = "http://127.0.0.1:8000"
 
 STREAMERS = [
-    ("IShowSpeed", "https://youtube.com" + "/@IShowSpeed/streams"),
     ("Kai Cenat", "https://twitch.tv" + "/kaicenat/videos?filter=archives"),
     ("PlaqueBoyMax", "https://twitch.tv" + "/plaqueboymax/videos?filter=archives"),
     ("CaseOh", "https://twitch.tv" + "/caseoh_/videos?filter=archives"),
     ("Jynxzi", "https://twitch.tv" + "/jynxzi/videos?filter=archives"),
     ("JasonTheWeen", "https://twitch.tv" + "/jasontheween/videos?filter=archives"),
+    ("IShowSpeed", "https://youtube.com" + "/@IShowSpeed/streams"),
 ]
+
 
 random.shuffle(STREAMERS)
 
 def get_latest_vod(channel_url, name):
-    print(f"Searching latest stream for {name}: {channel_url}")
+    print(f"Searching latest stream for {name}...")
     try:
         cmd = [
             "yt-dlp",
             "--flat-playlist",
-            "--playlist-end", "5",
-            "--print", "%(live_status)s|%(url)s|%(webpage_url)s|%(title)s",
+            "--playlist-end", "3",
+            "--print", "%(live_status)s|%(webpage_url)s|%(url)s|%(title)s",
             channel_url,
         ]
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
-        if res.stderr:
-            print("yt-dlp note:", res.stderr.strip().splitlines()[-1])
         for line in res.stdout.strip().splitlines():
             parts = line.split("|", 3)
             if len(parts) >= 3:
                 status, u1, u2 = parts[0], parts[1], parts[2]
                 title = parts[3] if len(parts) > 3 else ""
-                vid_url = u2 if u2.startswith("http") else u1
+                vid_url = u1 if u1.startswith("http") else u2
                 if status != "is_live" and vid_url.startswith("http"):
                     print(f"Found {name} VOD: {title} -> {vid_url}")
                     return vid_url
@@ -57,7 +56,8 @@ def process_video(video_url):
             "acknowledged": (None, "true"),
             "captions": (None, "true"),
             "auto_hook": (None, "true"),
-            "max_minutes": (None, "20"),
+            "source_start": (None, "600"),
+            "source_end": (None, "1500"),
         },
     )
     print("Server reply:", r.status_code, r.text)
@@ -79,7 +79,7 @@ def process_video(video_url):
         if status in ("completed", "done", "finished"):
             return True
         if status in ("failed", "error"):
-            print("Failed on this stream:", st.get("logs", [])[-2:])
+            print("Failed reason:", st.get("logs", [])[-3:])
             return False
     return False
 
