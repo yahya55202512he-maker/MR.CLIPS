@@ -10,32 +10,35 @@ import requests
 base = "http://127.0.0.1:8000"
 
 STREAMERS = [
-    ("IShowSpeed", "https://youtube.com" + "@IShowSpeed/streams"),
-    ("Kai Cenat", "https://twitch.tv" + "kaicenat/videos?filter=archives"),
-    ("PlaqueBoyMax", "https://twitch.tv" + "plaqueboymax/videos?filter=archives"),
-    ("CaseOh", "https://twitch.tv" + "caseoh_/videos?filter=archives"),
-    ("Jynxzi", "https://twitch.tv" + "jynxzi/videos?filter=archives"),
-    ("JasonTheWeen", "https://twitch.tv" + "jasontheween/videos?filter=archives"),
+    ("IShowSpeed", "https://youtube.com" + "/@IShowSpeed/streams"),
+    ("Kai Cenat", "https://twitch.tv" + "/kaicenat/videos?filter=archives"),
+    ("PlaqueBoyMax", "https://twitch.tv" + "/plaqueboymax/videos?filter=archives"),
+    ("CaseOh", "https://twitch.tv" + "/caseoh_/videos?filter=archives"),
+    ("Jynxzi", "https://twitch.tv" + "/jynxzi/videos?filter=archives"),
+    ("JasonTheWeen", "https://twitch.tv" + "/jasontheween/videos?filter=archives"),
 ]
 
 random.shuffle(STREAMERS)
 
 def get_latest_vod(channel_url, name):
-    print(f"Searching latest stream for {name}...")
+    print(f"Searching latest stream for {name}: {channel_url}")
     try:
         cmd = [
             "yt-dlp",
             "--flat-playlist",
             "--playlist-end", "5",
-            "--print", "%(live_status)s|%(url)s|%(title)s",
+            "--print", "%(live_status)s|%(url)s|%(webpage_url)s|%(title)s",
             channel_url,
         ]
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        if res.stderr:
+            print("yt-dlp note:", res.stderr.strip().splitlines()[-1])
         for line in res.stdout.strip().splitlines():
-            parts = line.split("|", 2)
-            if len(parts) >= 2:
-                status, vid_url = parts[0], parts[1]
-                title = parts[2] if len(parts) > 2 else ""
+            parts = line.split("|", 3)
+            if len(parts) >= 3:
+                status, u1, u2 = parts[0], parts[1], parts[2]
+                title = parts[3] if len(parts) > 3 else ""
+                vid_url = u2 if u2.startswith("http") else u1
                 if status != "is_live" and vid_url.startswith("http"):
                     print(f"Found {name} VOD: {title} -> {vid_url}")
                     return vid_url
