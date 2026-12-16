@@ -9,19 +9,21 @@ import requests
 
 base = "http://127.0.0.1:8000"
 
+# قائمة الستريمرز الكبار على Twitch (بدون بلوك يوتيوب)
 STREAMERS = [
-    ("Kai Cenat", "twitch", "kaicenat"),
-    ("PlaqueBoyMax", "twitch", "plaqueboymax"),
-    ("CaseOh", "twitch", "caseoh_"),
-    ("Jynxzi", "twitch", "jynxzi"),
-    ("JasonTheWeen", "twitch", "jasontheween"),
-    ("IShowSpeed", "youtube", "@IShowSpeed"),
+    ("Kai Cenat", "kaicenat"),
+    ("PlaqueBoyMax", "plaqueboymax"),
+    ("CaseOh", "caseoh_"),
+    ("Jynxzi", "jynxzi"),
+    ("JasonTheWeen", "jasontheween"),
 ]
 
 random.shuffle(STREAMERS)
 
-def get_latest_vod(channel_url, name):
-    print(f"Searching latest stream for {name}...")
+def get_latest_vod(handle, name):
+    # يجيب آخر إعادة بث (archive) من القناة
+    channel_url = "https://" + "www.twitch.tv/" + handle + "/videos?filter=archives"
+    print(f"Searching latest VOD for {name}: {channel_url}")
     try:
         cmd = [
             "yt-dlp",
@@ -55,8 +57,8 @@ def process_video(video_url):
             "acknowledged": (None, "true"),
             "captions": (None, "true"),
             "auto_hook": (None, "true"),
-            "source_start": (None, "600"),
-            "source_end": (None, "1500"),
+            "source_start": (None, "300"),
+            "source_end": (None, "900"),
         },
     )
     print("Server reply:", r.status_code, r.text)
@@ -78,18 +80,16 @@ def process_video(video_url):
         if status in ("completed", "done", "finished"):
             return True
         if status in ("failed", "error"):
-            print("Failed reason:", st.get("logs", [])[-3:])
+            print("=== FAILED LOGS ===")
+            for log_line in st.get("logs", [])[-10:]:
+                print(log_line)
             return False
     return False
 
 success = False
-for name, platform, handle in STREAMERS:
-    if platform == "twitch":
-        ch_url = "https://" + "www.twitch.tv/" + handle + "/videos?filter=archives"
-    else:
-        ch_url = "https://" + "https://youtube.com" + handle + "/streams"
-    print(f"--- Trying Streamer: {name} ({ch_url}) ---")
-    vod_url = get_latest_vod(ch_url, name)
+for name, handle in STREAMERS:
+    print(f"--- Trying Streamer: {name} ---")
+    vod_url = get_latest_vod(handle, name)
     if process_video(vod_url):
         print(f"Success! Clipped from {name}")
         success = True
