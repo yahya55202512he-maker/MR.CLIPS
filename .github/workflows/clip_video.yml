@@ -1,44 +1,5 @@
-name: Auto Clip Shorts (OpenShorts)
 
-on:
-  workflow_dispatch:
-  schedule:
-    - cron: '0 14 * * *'
-
-jobs:
-  clip-video:
-    runs-on: ubuntu-latest
-    steps:
-      - name: 0. Free Disk Space (15GB+)
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h
-
-      - name: 1. Checkout My Repo
-        uses: actions/checkout@v4
-
-      - name: 2. Get OpenShorts Code
-        uses: actions/checkout@v4
-        with:
-          repository: mutonby/openshorts
-          path: openshorts_app
-
-      - name: 3. Setup Python & FFmpeg
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-
-      - name: 4. Install Requirements & Pre-download Whisper Model
-        run: |
-          pip install --upgrade pip
-          pip install --no-cache-dir "numpy<2"
-          pip install --no-cache-dir torch torchvision
-          pip install --no-cache-dir --no-deps -r openshorts_app/requirements-cpu.lock
-          pip install --no-cache-dir -U yt-dlp
-          python -c "from faster_whisper import WhisperModel; WhisperModel('base', device='cpu', compute_type='int8'); WhisperModel('small', device='cpu', compute_type='int8')"
-
-      - name: 5. Auto-Find & Clip Streams
+      - name: 6. Start OpenShorts API
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           BILLING_ENABLED: "false"
@@ -46,14 +7,43 @@ jobs:
           cp run_clip.py openshorts_app/
           cd openshorts_app
           nohup uvicorn app:app --host 127.0.0.1 --port 8000 > server.log 2>&1 &
-          sleep 15
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health/ready >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 3
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat server.log
+            echo "OpenShorts API did not become ready"
+            exit 1
+          fi
+
+      - name: 7. Discover, rank, and clip
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BILLING_ENABLED: "false"
+          SOURCE_URL: ${{ inputs.source_url }}
+          RIGHTS_CONFIRMED: ${{ inputs.confirm_rights }}
+          OPENSHORTS_API_URL: http://127.0.0.1:8000
+          MAX_CANDIDATES: "5"
+          JOB_TIMEOUT_SECONDS: "2100"
+          STREAMERS: ${{ vars.MR_CLIPS_STREAMERS }}
+        run: |
+          cp run_clip.py openshorts_app/
+          cd openshorts_app
           python run_clip.py
 
-      - name: 6. Save Finished Clips
+      - name: 8. Save clips, manifest, and diagnostic logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: viral-shorts-clips
+          if-no-files-found: warn
           path: |
-            openshorts_app/output/*.mp4
+            openshorts_app/output/**/*.mp4
+            openshorts_app/output/*_manifest.json
             openshorts_app/output/debug_log.txt
+            openshorts_app/server.log
