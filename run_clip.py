@@ -16,60 +16,69 @@ def log(msg):
     with open("output/debug_log.txt", "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
 
+# أقوى ستريمرز الريأكشن والكاميرا الواضحة
 STREAMERS = [
     ("Kai Cenat", "kaicenat"),
-    ("PlaqueBoyMax", "plaqueboymax"),
     ("CaseOh", "caseoh_"),
+    ("Agent00", "agent00"),
+    ("xQc", "xqc"),
     ("Jynxzi", "jynxzi"),
-    ("JasonTheWeen", "jasontheween"),
+    ("PlaqueBoyMax", "plaqueboymax"),
 ]
 random.shuffle(STREAMERS)
 
-def get_latest_vod(handle, name):
-    channel_url = "https://" + "www.twitch.tv/" + handle + "/videos?filter=archives"
-    log(f"Searching: {channel_url}")
+def get_top_viral_clip(handle, name):
+    # يجيب أكثر الكليبات مشاهدة وتفاعلاً في آخر 7 أيام (مضمون فيرال 100%)
+    clips_url = "https://" + "www.twitch.tv/" + handle + "/clips?filter=clips&range=7d"
+    log(f"Searching top viral clips for {name}: {clips_url}")
     cmd = [
         "yt-dlp",
         "--flat-playlist",
-        "--playlist-end", "3",
-        "--print", "%(live_status)s|%(webpage_url)s|%(url)s",
-        channel_url,
+        "--playlist-end", "8",
+        "--print", "%(duration)s|%(webpage_url)s|%(url)s|%(title)s",
+        clips_url,
     ]
     res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    candidates = []
     for line in res.stdout.strip().splitlines():
-        parts = line.split("|")
-        if len(parts) >= 3 and parts[0] != "is_live":
-            vid_url = parts[1] if parts[1].startswith("http") else parts[2]
-            if vid_url.startswith("http"):
-                log(f"Found {name}: {vid_url}")
-                return vid_url
+        parts = line.split("|", 3)
+        if len(parts) >= 3:
+            dur_str, u1, u2 = parts[0], parts[1], parts[2]
+            title = parts[3] if len(parts) > 3 else ""
+            vid_url = u1 if u1.startswith("http") else u2
+            try:
+                dur = float(dur_str)
+            except Exception:
+                dur = 30.0
+            # نختارو كليب طولو بين 20 و 60 ثانية
+            if 20 <= dur <= 65 and vid_url.startswith("http"):
+                candidates.append((vid_url, title, dur))
+    if candidates:
+        # نختارو عشوائياً واحد من أقوى 3 كليبات في الأسبوع
+        chosen_url, chosen_title, chosen_dur = random.choice(candidates[:3])
+        log(f"Found Top Viral Clip ({name} - {chosen_dur}s): {chosen_title} -> {chosen_url}")
+        return chosen_url
     return None
 
-def download_action_chunk(video_url):
+def download_clip(clip_url):
     if os.path.exists("chunk.mp4"):
         os.remove("chunk.mp4")
-    # نختارو 10 دقائق عشوائية من نصّ الستريم (بين الدقيقة 45 و 140) وين تبدا اللقطات القوية
-    start_min = random.randint(45, 140)
-    end_min = start_min + 10
-    start_str = f"{start_min // 60:02d}:{start_min % 60:02d}:00"
-    end_str = f"{end_min // 60:02d}:{end_min % 60:02d}:00"
-    log(f"Downloading 10-min peak section ({start_str} -> {end_str})...")
+    log("Downloading viral clip in HD...")
     cmd = [
         "yt-dlp",
-        "--download-sections", f"*{start_str}-{end_str}",
-        "-f", "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
+        "-f", "bestvideo[height<=1080]+bestaudio/best",
         "--merge-output-format", "mp4",
         "-o", "chunk.mp4",
-        video_url,
+        clip_url,
     ]
-    subprocess.run(cmd, capture_output=True, text=True, timeout=240)
+    subprocess.run(cmd, capture_output=True, text=True, timeout=180)
     if os.path.exists("chunk.mp4") and os.path.getsize("chunk.mp4") > 100000:
         size_mb = os.path.getsize("chunk.mp4") / (1024 * 1024)
-        log(f"Chunk downloaded: {size_mb:.1f} MB")
+        log(f"Clip downloaded: {size_mb:.1f} MB")
         return True
     return False
 
-def process_chunk():
+def process_clip():
     with open("chunk.mp4", "rb") as f:
         r = requests.post(
             f"{base}/api/process",
@@ -78,10 +87,9 @@ def process_chunk():
                 "acknowledged": "true",
                 "captions": "true",
                 "auto_hook": "true",
-                "layouts": "SCREENCAST",
-                "target_clips": "2",
-                "clip_min_seconds": "20",
-                "clip_max_seconds": "45",
+                "target_clips": "1",
+                "clip_min_seconds": "15",
+                "clip_max_seconds": "58",
             },
         )
     log(f"Reply {r.status_code}: {r.text}")
@@ -102,9 +110,9 @@ def process_chunk():
 
 completed_job_id = None
 for name, handle in STREAMERS:
-    vod = get_latest_vod(handle, name)
-    if vod and download_action_chunk(vod):
-        completed_job_id = process_chunk()
+    clip_url = get_top_viral_clip(handle, name)
+    if clip_url and download_clip(clip_url):
+        completed_job_id = process_clip()
         if completed_job_id:
             break
     if os.path.exists("chunk.mp4"):
@@ -119,7 +127,7 @@ if dl.status_code == 200 and len(dl.content) > 1000:
         zf.write(dl.content)
     with zipfile.ZipFile("clips_bundle.zip", "r") as z:
         z.extractall("output")
-    log("Extracted clips into output/!")
+    log("Extracted viral short into output/!")
 
 for root_dir in [".", "/tmp"]:
     for f in glob.glob(f"{root_dir}/**/*.mp4", recursive=True):
