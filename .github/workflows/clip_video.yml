@@ -1,49 +1,52 @@
+name: Auto Clip Shorts (OpenShorts)
 
-      - name: 6. Start OpenShorts API
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          BILLING_ENABLED: "false"
+on:
+  workflow_dispatch:
+    inputs:
+      source_url:
+        description: "Optional long-form YouTube/Twitch video URL you own or are authorised to edit"
+        required: false
+        type: string
+        default: ""
+      confirm_rights:
+        description: "Confirm you own this video or have permission to edit it (required when source_url is supplied)"
+        required: true
+        type: boolean
+        default: false
+  schedule:
+    - cron: '0 14 * * *'
+
+concurrency:
+  group: auto-clip-shorts
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  clip-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: 0. Free Disk Space
         run: |
-          cp run_clip.py openshorts_app/
-          cd openshorts_app
-          nohup uvicorn app:app --host 127.0.0.1 --port 8000 > server.log 2>&1 &
-          ready=0
-          for attempt in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8000/health/ready >/dev/null; then
-              ready=1
-              break
-            fi
-            sleep 3
-          done
-          if [ "$ready" -ne 1 ]; then
-            cat server.log
-            echo "OpenShorts API did not become ready"
-            exit 1
-          fi
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
 
-      - name: 7. Discover, rank, and clip
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          BILLING_ENABLED: "false"
-          SOURCE_URL: ${{ inputs.source_url }}
-          RIGHTS_CONFIRMED: ${{ inputs.confirm_rights }}
-          OPENSHORTS_API_URL: http://127.0.0.1:8000
-          MAX_CANDIDATES: "5"
-          JOB_TIMEOUT_SECONDS: "2100"
-          STREAMERS: ${{ vars.MR_CLIPS_STREAMERS }}
-        run: |
-          cp run_clip.py openshorts_app/
-          cd openshorts_app
-          python run_clip.py
+      - name: 1. Checkout My Repo
+        uses: actions/checkout@v4
 
-      - name: 8. Save clips, manifest, and diagnostic logs
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: 2. Get OpenShorts Code
+        uses: actions/checkout@v4
         with:
-          name: viral-shorts-clips
-          if-no-files-found: warn
-          path: |
-            openshorts_app/output/**/*.mp4
-            openshorts_app/output/*_manifest.json
-            openshorts_app/output/debug_log.txt
-            openshorts_app/server.log
+          repository: mutonby/openshorts
+          path: openshorts_app
+
+      - name: 3. Setup Python & FFmpeg
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: openshorts_app/requirements-cpu.lock
+    
+     
